@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build liballow2
+        run: |
+          git clone https://github.com/Allow2/liballow2.git ../liballow2
+          cmake -B ../liballow2/build -S ../liballow2 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+          cmake --build ../liballow2/build --config Release
+
+      - name: Configure C++ SDK
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++ SDK
+        run: cmake --build build --config Release

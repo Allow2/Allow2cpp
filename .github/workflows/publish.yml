@@ -1,0 +1,71 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: allow2-cpp-linux-x64
+          - os: macos-latest
+            artifact: allow2-cpp-macos-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build liballow2
+        run: |
+          git clone https://github.com/Allow2/liballow2.git ../liballow2
+          cmake -B ../liballow2/build -S ../liballow2 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+          cmake --build ../liballow2/build --config Release
+
+      - name: Configure C++ SDK
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++ SDK
+        run: cmake --build build --config Release
+
+      - name: Package
+        run: |
+          mkdir -p pkg/lib pkg/include/allow2
+          cp build/liballow2cpp.a pkg/lib/
+          cp include/allow2/*.hpp pkg/include/allow2/
+          cp ../liballow2/include/allow2.h pkg/include/
+          tar -czf ${{ matrix.artifact }}.tar.gz -C pkg .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*
