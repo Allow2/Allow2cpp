@@ -198,6 +198,11 @@ public:
     std::function<void(const std::vector<Child>&)> onChildrenUpdated;
 
 private:
+    // The http trampoline needs access to http_fn_ to bridge C callbacks
+    // to C++ std::function. Declared as friend to keep http_fn_ private.
+    friend int http_trampoline_fn(const char*, const char*,
+                                  struct allow2_http_response*, void*);
+
     allow2_t* ctx_ = nullptr;
     HttpPostFn http_fn_;
     std::shared_ptr<CredentialStore> credential_store_;
